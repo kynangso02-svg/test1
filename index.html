@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rắn Săn Mồi Neon - Snake Game</title>
+    <!-- Tải Tailwind CSS cho bố cục và tiện ích giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Google Fonts: Be Vietnam Pro cho tiếng Việt chuẩn đẹp & Orbitron cho điểm số điện tử -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Thiết lập phông chữ và màu nền chủ đạo */
+        :root {
+            --bg-dark: #090d16;
+            --panel-bg: rgba(17, 25, 40, 0.78);
+            --neon-green: #00ff88;
+            --neon-pink: #ff2a85;
+            --neon-blue: #00d2ff;
+            --neon-yellow: #ffd000;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation; /* Tối ưu thao tác chạm trên di động */
+        }
+
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0, 255, 136, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(0, 210, 255, 0.08), transparent 25%);
+            color: #f8fafc;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .font-digital {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Hiệu ứng kính mờ (Glassmorphism) cho bảng điều khiển */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Khung chứa Canvas trò chơi với viền phát sáng nhẹ */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            border-radius: 16px;
+            padding: 3px;
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.5), rgba(0, 210, 255, 0.5));
+            box-shadow: 0 0 25px rgba(0, 255, 136, 0.15);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: #0b1120;
+            border-radius: 13px;
+            touch-action: none; /* Ngăn cuộn trang khi vuốt trên canvas */
+        }
+
+        /* Hiệu ứng chữ phát sáng Neon */
+        .neon-text-green {
+            color: var(--neon-green);
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .neon-text-blue {
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+        }
+
+        /* Tùy chỉnh nút bấm */
+        .btn-neon {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-neon:active {
+            transform: scale(0.95);
+        }
+
+        /* Nút chọn độ khó */
+        .diff-btn {
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .diff-btn.active {
+            background: rgba(0, 255, 136, 0.18);
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            box-shadow: 0 0 12px rgba(0, 255, 136, 0.25);
+        }
+
+        /* Nút điều hướng D-Pad cho điện thoại */
+        .dpad-btn {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            transition: all 0.1s ease;
+        }
+
+        .dpad-btn:active, .dpad-btn.pressed {
+            background: rgba(0, 255, 136, 0.25);
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            transform: scale(0.92);
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+        }
+
+        /* Hiệu ứng mờ dần cho màn hình phủ (Overlay) */
+        .overlay-screen {
+            background: rgba(9, 13, 22, 0.82);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            transition: opacity 0.25s ease;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+
+    <!-- Khung chính của ứng dụng -->
+    <main class="w-full max-w-md mx-auto flex flex-col gap-3 sm:gap-4">
+        
+        <!-- Thanh tiêu đề & Nút âm thanh -->
+        <header class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shadow-[0_0_15px_rgba(0,255,136,0.25)]">
+                    <!-- Icon Rắn SVG -->
+                    <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 19c-4.3 0-7.5-2.5-7.5-6.5 0-3.5 3-6 6.5-6h4c2.5 0 4.5-1.5 4.5-3.5S17.5 0 15 0"/>
+                        <path d="M8 14.5c0 2.5 2 4.5 4.5 4.5h3.5c2.5 0 4.5 1.5 4.5 3.5"/>
+                        <circle cx="17" cy="4" r="1" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+                        RẮN SĂN MỒI
+                    </h1>
+                    <p class="text-[11px] text-slate-400 font-medium">Phiên bản Neon Arcade</p>
+                </div>
+            </div>
+
+            <!-- Nút Bật/Tắt Âm Thanh -->
+            <button id="soundToggleBtn" aria-label="Bật hoặc tắt âm thanh" title="Bật/Tắt âm thanh"
+                class="btn-neon p-2.5 rounded-xl glass-panel text-emerald-400 hover:bg-slate-800/80 flex items-center justify-center">
+                <!-- Icon Loa Bật -->
+                <svg id="soundOnIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <!-- Icon Loa Tắt (Ẩn mặc định) -->
+                <svg id="soundOffIcon" class="w-5 h-5 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Bảng Điểm Số & Tùy Chọn Độ Khó -->
+        <section class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+            <!-- Hàng 1: Điểm hiện tại và Điểm cao nhất -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center justify-center">
+                    <span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Điểm số</span>
+                    <span id="currentScore" class="font-digital text-2xl sm:text-3xl font-bold neon-text-green mt-0.5">0</span>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center justify-center">
+                    <span class="text-xs text-slate-400 font-medium uppercase tracking-wider flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                        Kỷ lục
+                    </span>
+                    <span id="highScore" class="font-digital text-2xl sm:text-3xl font-bold neon-text-blue mt-0.5">0</span>
+                </div>
+            </div>
+
+            <!-- Hàng 2: Chọn mức độ khó & Nút điều khiển trạng thái -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                <!-- Bộ chọn độ khó -->
+                <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 flex-1 min-w-[190px]" role="group" aria-label="Chọn mức độ khó">
+                    <button type="button" data-diff="easy" class="diff-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-300">
+                        Dễ
+                    </button>
+                    <button type="button" data-diff="medium" class="diff-btn active flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-300">
+                        Trung bình
+                    </button>
+                    <button type="button" data-diff="hard" class="diff-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-300">
+                        Khó
+                    </button>
+                </div>
+
+                <!-- Các nút chức năng: Tạm dừng & Chơi lại -->
+                <div class="flex items-center gap-2">
+                    <button id="pauseBtn" disabled
+                        class="btn-neon py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5">
+                        <svg id="pauseIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                        </svg>
+                        <svg id="playIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span id="pauseText">Tạm dừng</span>
+                    </button>
+
+                    <button id="restartBtn"
+                        class="btn-neon py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-xs font-semibold text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                        <span>Chơi lại</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Khu Vực Màn Hình Chơi Game (Canvas + Overlay) -->
+        <section class="canvas-wrapper">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Màn hình phủ: Bắt đầu / Tạm dừng / Thua cuộc -->
+            <div id="gameOverlay" class="overlay-screen absolute inset-0 rounded-[13px] flex flex-col items-center justify-center p-6 text-center z-10">
+                <div id="overlayBadge" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-semibold mb-3">
+                    SẴN SÀNG CHƯA?
+                </div>
+                <h2 id="overlayTitle" class="text-2xl sm:text-3xl font-extrabold text-white mb-2 tracking-tight">
+                    Rắn Săn Mồi Neon
+                </h2>
+                <p id="overlayDesc" class="text-xs sm:text-sm text-slate-300 max-w-xs mb-6 leading-relaxed">
+                    Dùng phím <span class="text-emerald-400 font-semibold">Mũi tên / WASD</span> hoặc <span class="text-cyan-400 font-semibold">vuốt màn hình</span> để điều khiển rắn ăn mồi và tránh đâm vào tường hoặc chính mình.
+                </p>
+
+                <!-- Hiển thị điểm tổng kết khi Game Over -->
+                <div id="finalScoreBox" class="hidden mb-5 px-5 py-2.5 rounded-xl bg-slate-900/90 border border-pink-500/40">
+                    <span class="text-xs text-slate-400 block">Điểm của bạn</span>
+                    <span id="finalScoreValue" class="font-digital text-2xl font-bold text-pink-400">0</span>
+                </div>
+
+                <button id="startActionBtn"
+                    class="btn-neon px-7 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-extrabold text-sm sm:text-base shadow-[0_0_20px_rgba(0,255,136,0.45)] hover:brightness-110 flex items-center gap-2">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span id="startActionText">BẮT ĐẦU CHƠI</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Bộ Điều Khiển Cảm Ứng D-Pad (Hiển thị rõ trên di động, hỗ trợ click trên mọi thiết bị) -->
+        <section class="flex flex-col items-center justify-center pt-1 pb-2" aria-label="Bảng điều khiển cảm ứng">
+            <div class="grid grid-cols-3 gap-2.5 w-48 sm:w-52">
+                <div></div>
+                <button type="button" data-dir="UP" aria-label="Đi lên" class="dpad-btn h-13 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                </button>
+                <div></div>
+
+                <button type="button" data-dir="LEFT" aria-label="Sang trái" class="dpad-btn h-13 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <button type="button" data-dir="DOWN" aria-label="Đi xuống" class="dpad-btn h-13 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <button type="button" data-dir="RIGHT" aria-label="Sang phải" class="dpad-btn h-13 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2.5 text-center">
+                Mẹo: Nhấn <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300 border border-slate-700">Space</kbd> để tạm dừng • Vuốt trực tiếp trên khung game
+            </p>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. HỆ THỐNG ÂM THANH (WEB AUDIO API - KHÔNG CẦN FILE MP3 BÊN NGOÀI)
+         * ============================================================================
+         */
+        class SoundManager {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            // Khởi tạo AudioContext sau tương tác đầu tiên của người dùng (quy chuẩn trình duyệt)
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.init();
+                    this.playTone(520, 'sine', 0.08, 0.12);
+                }
+                return this.enabled;
+            }
+
+            playTone(freq, type, duration, volume = 0.15, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    console.warn('Lỗi phát âm thanh:', e);
+                }
+            }
+
+            // Âm thanh khi rẽ hướng nhẹ nhàng
+            playMove() {
+                this.playTone(220, 'triangle', 0.04, 0.04);
+            }
+
+            // Âm thanh vui tai khi ăn mồi
+            playEat() {
+                this.playTone(440, 'sine', 0.12, 0.18, 880);
+            }
+
+            // Âm thanh khi ăn mồi vàng thưởng lớn
+            playBonusEat() {
+                this.playTone(587.33, 'sine', 0.1, 0.18);
+                setTimeout(() => this.playTone(880, 'sine', 0.18, 0.2, 1174.66), 70);
+            }
+
+            // Âm thanh trầm khi thua cuộc
+            playGameOver() {
+                this.playTone(300, 'sawtooth', 0.18, 0.18, 180);
+                setTimeout(() => this.playTone(190, 'sawtooth', 0.32, 0.2, 75), 150);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. CẤU HÌNH VÀ BIẾN TRẠNG THÁI TRÒ CHƠI
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundManager();
+
+        // Các phần tử giao diện DOM
+        const currentScoreEl = document.getElementById('currentScore');
+        const highScoreEl = document.getElementById('highScore');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const playIcon = document.getElementById('playIcon');
+        const pauseText = document.getElementById('pauseText');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+        const diffButtons = document.querySelectorAll('.diff-btn');
+        const dpadButtons = document.querySelectorAll('.dpad-btn');
+
+        // Phần tử màn hình phủ (Overlay)
+        const gameOverlay = document.getElementById('gameOverlay');
+        const overlayBadge = document.getElementById('overlayBadge');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const overlayDesc = document.getElementById('overlayDesc');
+        const finalScoreBox = document.getElementById('finalScoreBox');
+        const finalScoreValue = document.getElementById('finalScoreValue');
+        const startActionBtn = document.getElementById('startActionBtn');
+        const startActionText = document.getElementById('startActionText');
+
+        // Cấu hình lưới (20x20 ô vuông)
+        const GRID_SIZE = 20;
+        let tileSize = 20;
+
+        // Cấu hình tốc độ theo mức độ khó (ms mỗi bước di chuyển)
+        const DIFFICULTY_CONFIG = {
+            easy: { speed: 155, points: 10, label: 'Dễ' },
+            medium: { speed: 110, points: 15, label: 'Trung bình' },
+            hard: { speed: 72, points: 25, label: 'Khó' }
+        };
+
+        let currentDifficulty = 'medium';
+        let score = 0;
+        let highScore = 0;
+
+        // Trạng thái rắn & mồi
+        let snake = [];
+        let prevSnake = []; // Lưu vị trí trước đó để nội suy chuyển động siêu mượt
+        let direction = { x: 1, y: 0 };
+        let inputQueue = []; // Hàng đợi phím bấm chống lỗi tự cắn khi bấm 2 phím quá nhanh
+        let food = { x: 15, y: 10, isBonus: false };
+        let foodCount = 0;
+        let particles = []; // Hiệu ứng hạt nổ khi ăn mồi
+
+        // Trạng thái vòng lặp game
+        let gameState = 'IDLE'; // 'IDLE' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+        let lastStepTime = 0;
+        let animationFrameId = null;
+
+        /**
+         * ============================================================================
+         * 3. KHỞI TẠO & RESPONSIVE CANVAS
+         * ============================================================================
+         */
+        function loadHighScore() {
+            try {
+                const saved = localStorage.getItem('neon_snake_highscore_vi');
+                highScore = saved ? parseInt(saved, 10) || 0 : 0;
+            } catch (e) {
+                highScore = 0;
+            }
+            highScoreEl.textContent = highScore;
+        }
+
+        function saveHighScore(newScore) {
+            if (newScore > highScore) {
+                highScore = newScore;
+                highScoreEl.textContent = highScore;
+                try {
+                    localStorage.setItem('neon_snake_highscore_vi', highScore.toString());
+                } catch (e) {
+                    console.warn('Không thể lưu localStorage:', e);
+                }
+            }
+        }
+
+        // Tự động điều chỉnh kích thước Canvas sắc nét theo màn hình (Hỗ trợ Retina/HiDPI)
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            const rect = wrapper.getBoundingClientRect();
+            const size = Math.floor(rect.width - 6); // Trừ viền padding 3px mỗi bên
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            tileSize = size / GRID_SIZE;
+            draw(1); // Vẽ lại ngay lập tức khi thay đổi kích thước
+        }
+
+        /**
+         * ============================================================================
+         * 4. LOGIC TRÒ CHƠI CỐT LÕI
+         * ============================================================================
+         */
+        function resetGameData() {
+            const startX = 6;
+            const startY = 10;
+            snake = [
+                { x: startX, y: startY },
+                { x: startX - 1, y: startY },
+                { x: startX - 2, y: startY }
+            ];
+            prevSnake = JSON.parse(JSON.stringify(snake));
+            direction = { x: 1, y: 0 };
+            inputQueue = [];
+            score = 0;
+            foodCount = 0;
+            particles = [];
+            currentScoreEl.textContent = '0';
+            spawnFood();
+        }
+
+        // Sinh mồi tại vị trí trống không trùng với thân rắn
+        function spawnFood() {
+            let valid = false;
+            let newX, newY;
+            while (!valid) {
+                newX = Math.floor(Math.random() * GRID_SIZE);
+                newY = Math.floor(Math.random() * GRID_SIZE);
+                valid = !snake.some(seg => seg.x === newX && seg.y === newY);
+            }
+            // Cứ mỗi 5 quả mồi thường sẽ xuất hiện 1 quả mồi Vàng nhân đôi điểm
+            const isBonus = (foodCount > 0 && foodCount % 5 === 0);
+            food = { x: newX, y: newY, isBonus };
+        }
+
+        // Tạo hiệu ứng hạt phát sáng khi ăn mồi
+        function createEatParticles(gridX, gridY, color) {
+            const centerX = (gridX + 0.5) * tileSize;
+            const centerY = (gridY + 0.5) * tileSize;
+            for (let i = 0; i < 14; i++) {
+                const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.4;
+                const speed = 1.5 + Math.random() * 3;
+                particles.push({
+                    x: centerX,
+                    y: centerY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    color: color,
+                    size: 2.5 + Math.random() * 2.5
+                });
+            }
+        }
+
+        // Cập nhật logic mỗi bước di chuyển của rắn
+        function stepGame() {
+            // Lưu lại vị trí cũ trước khi di chuyển để làm mượt chuyển động
+            prevSnake = snake.map(seg => ({ ...seg }));
+
+            // Lấy hướng đi tiếp theo từ hàng đợi (nếu có)
+            if (inputQueue.length > 0) {
+                direction = inputQueue.shift();
+            }
+
+            const head = snake[0];
+            const newHead = {
+                x: head.x + direction.x,
+                y: head.y + direction.y
+            };
+
+            // Kiểm tra va chạm tường
+            if (
+                newHead.x < 0 ||
+                newHead.x >= GRID_SIZE ||
+                newHead.y < 0 ||
+                newHead.y >= GRID_SIZE
+            ) {
+                handleGameOver();
+                return;
+            }
+
+            // Kiểm tra va chạm thân rắn (bỏ qua đốt đuôi cuối vì nó sẽ di chuyển đi nếu không ăn mồi)
+            const willEat = (newHead.x === food.x && newHead.y === food.y);
+            const bodyToCheck = willEat ? snake : snake.slice(0, -1);
+            if (bodyToCheck.some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
+                handleGameOver();
+                return;
+            }
+
+            // Thêm đầu mới
+            snake.unshift(newHead);
+
+            if (willEat) {
+                // Xử lý ăn mồi
+                foodCount++;
+                const basePoints = DIFFICULTY_CONFIG[currentDifficulty].points;
+                const earned = food.isBonus ? basePoints * 2 : basePoints;
+                score += earned;
+                currentScoreEl.textContent = score;
+                saveHighScore(score);
+
+                if (food.isBonus) {
+                    sound.playBonusEat();
+                    createEatParticles(food.x, food.y, '#ffd000');
+                } else {
+                    sound.playEat();
+                    createEatParticles(food.x, food.y, '#ff2a85');
+                }
+
+                // Thêm bản sao vào cuối prevSnake để đốt mới mọc ra mượt mà
+                prevSnake.push({ ...prevSnake[prevSnake.length - 1] });
+                spawnFood();
+            } else {
+                // Xóa đốt đuôi nếu không ăn mồi
+                snake.pop();
+            }
+        }
+
+        // Vòng lặp chính sử dụng requestAnimationFrame cho độ mượt 60-120FPS
+        function gameLoop(timestamp) {
+            if (gameState !== 'PLAYING') return;
+
+            const stepInterval = DIFFICULTY_CONFIG[currentDifficulty].speed;
+            const elapsed = timestamp - lastStepTime;
+
+            if (elapsed >= stepInterval) {
+                stepGame();
+                lastStepTime = timestamp - (elapsed % stepInterval);
+            }
+
+            // Tính tỷ lệ tiến trình (0 -> 1) giữa 2 bước lưới để vẽ chuyển động nội suy mượt
+            const progress = gameState === 'PLAYING' 
+                ? Math.min((timestamp - lastStepTime) / stepInterval, 1) 
+                : 1;
+
+            updateParticles();
+            draw(progress);
+
+            if (gameState === 'PLAYING') {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. ĐỒ HỌA CANVAS NEON HIỆN ĐẠI
+         * ============================================================================
+         */
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.045;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function draw(progress = 1) {
+            const width = GRID_SIZE * tileSize;
+            const height = GRID_SIZE * tileSize;
+
+            // 1. Nền tối sâu thẳm
+            ctx.fillStyle = '#0b1120';
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. Vẽ lưới chấm/đường mờ tinh tế
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < GRID_SIZE; i++) {
+                const pos = i * tileSize;
+                ctx.beginPath();
+                ctx.moveTo(pos, 0);
+                ctx.lineTo(pos, height);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, pos);
+                ctx.lineTo(width, pos);
+                ctx.stroke();
+            }
+
+            // 3. Vẽ Mồi (Hiệu ứng nhịp đập Neon)
+            if (food) {
+                const pulse = Math.sin(Date.now() / 160) * 1.8;
+                const fx = (food.x + 0.5) * tileSize;
+                const fy = (food.y + 0.5) * tileSize;
+                const radius = Math.max(4, tileSize * 0.34 + pulse);
+
+                ctx.save();
+                if (food.isBonus) {
+                    // Mồi Vàng đặc biệt
+                    ctx.shadowColor = '#ffd000';
+                    ctx.shadowBlur = 16;
+                    ctx.fillStyle = '#ffd000';
+                } else {
+                    // Mồi Hồng Neon
+                    ctx.shadowColor = '#ff2a85';
+                    ctx.shadowBlur = 14;
+                    ctx.fillStyle = '#ff2a85';
+                }
+
+                ctx.beginPath();
+                ctx.arc(fx, fy, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tâm sáng trắng tạo khối 3D
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(fx - radius * 0.28, fy - radius * 0.28, radius * 0.28, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 4. Vẽ Rắn với chuyển động nội suy mượt mà
+            if (snake.length > 0) {
+                ctx.save();
+                for (let i = snake.length - 1; i >= 0; i--) {
+                    const curr = snake[i];
+                    const prev = prevSnake[i] || curr;
+
+                    // Nội suy tọa độ X, Y giữa khung hình trước và khung hình hiện tại
+                    const interpX = prev.x + (curr.x - prev.x) * progress;
+                    const interpY = prev.y + (curr.y - prev.y) * progress;
+
+                    const pad = i === 0 ? 1.2 : 2;
+                    const size = tileSize - pad * 2;
+                    const x = interpX * tileSize + pad;
+                    const y = interpY * tileSize + pad;
+                    const cornerRadius = i === 0 ? tileSize * 0.35 : tileSize * 0.28;
+
+                    // Màu sắc chuyển dần từ đầu xanh ngọc sáng xuống đuôi xanh lục đậm
+                    if (i === 0) {
+                        ctx.fillStyle = '#00ff88';
+                        ctx.shadowColor = 'rgba(0, 255, 136, 0.7)';
+                        ctx.shadowBlur = 14;
+                    } else {
+                        const ratio = 1 - (i / (snake.length + 4)) * 0.55;
+                        ctx.fillStyle = `rgba(0, ${Math.floor(230 * ratio)}, ${Math.floor(135 * ratio)}, 0.95)`;
+                        ctx.shadowBlur = 0;
+                    }
+
+                    drawRoundedRect(ctx, x, y, size, size, cornerRadius);
+                    ctx.fill();
+
+                    // Vẽ đôi mắt dễ thương & sắc sảo cho đầu rắn
+                    if (i === 0) {
+                        drawSnakeEyes(interpX * tileSize, interpY * tileSize, tileSize, direction);
+                    }
+                }
+                ctx.restore();
+            }
+
+            // 5. Vẽ hiệu ứng hạt nổ khi ăn mồi
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Hàm vẽ hình chữ nhật bo góc chuẩn
+        function drawRoundedRect(context, x, y, width, height, radius) {
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + width - radius, y);
+            context.quadraticCurveTo(x + width, y, x + width, y + radius);
+            context.lineTo(x + width, y + height - radius);
+            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            context.lineTo(x + radius, y + height);
+            context.quadraticCurveTo(x, y + height, x, y + height - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        // Hàm vẽ mắt rắn xoay theo hướng di chuyển
+        function drawSnakeEyes(cellX, cellY, size, dir) {
+            ctx.save();
+            ctx.shadowBlur = 0;
+            const eyeRadius = size * 0.11;
+            const pupilRadius = size * 0.055;
+
+            let eye1 = { x: 0, y: 0 };
+            let eye2 = { x: 0, y: 0 };
+
+            if (dir.x === 1) { // Phải
+                eye1 = { x: cellX + size * 0.72, y: cellY + size * 0.3 };
+                eye2 = { x: cellX + size * 0.72, y: cellY + size * 0.7 };
+            } else if (dir.x === -1) { // Trái
+                eye1 = { x: cellX + size * 0.28, y: cellY + size * 0.3 };
+                eye2 = { x: cellX + size * 0.28, y: cellY + size * 0.7 };
+            } else if (dir.y === -1) { // Lên
+                eye1 = { x: cellX + size * 0.3, y: cellY + size * 0.28 };
+                eye2 = { x: cellX + size * 0.7, y: cellY + size * 0.28 };
+            } else { // Xuống
+                eye1 = { x: cellX + size * 0.3, y: cellY + size * 0.72 };
+                eye2 = { x: cellX + size * 0.7, y: cellY + size * 0.72 };
+            }
+
+            // Tròng trắng
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath();
+            ctx.arc(eye1.x, eye1.y, eyeRadius, 0, Math.PI * 2);
+            ctx.arc(eye2.x, eye2.y, eyeRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Điểm sáng trong mắt
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(eye1.x + dir.x * 1, eye1.y + dir.y * 1, pupilRadius, 0, Math.PI * 2);
+            ctx.arc(eye2.x + dir.x * 1, eye2.y + dir.y * 1, pupilRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * 6. QUẢN LÝ TRẠNG THÁI (BẮT ĐẦU, TẠM DỪNG, THUA CUỘC, CHƠI LẠI)
+         * ============================================================================
+         */
+        function startGame() {
+            sound.init();
+            resetGameData();
+            gameState = 'PLAYING';
+            updateUIState();
+            lastStepTime = performance.now();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                updateUIState();
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                lastStepTime = performance.now();
+                updateUIState();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function handleGameOver() {
+            gameState = 'GAMEOVER';
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            sound.playGameOver();
+            draw(1);
+            updateUIState();
+        }
+
+        function updateUIState() {
+            if (gameState === 'PLAYING') {
+                gameOverlay.classList.add('hidden');
+                pauseBtn.disabled = false;
+                pauseIcon.classList.remove('hidden');
+                playIcon.classList.add('hidden');
+                pauseText.textContent = 'Tạm dừng';
+            } else if (gameState === 'PAUSED') {
+                gameOverlay.classList.remove('hidden');
+                overlayBadge.textContent = 'ĐANG TẠM DỪNG';
+                overlayBadge.className = 'px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-semibold mb-3';
+                overlayTitle.textContent = 'Trò Chơi Tạm Dừng';
+                overlayDesc.textContent = 'Nhấn nút bên dưới hoặc phím Space để tiếp tục hành trình săn mồi.';
+                finalScoreBox.classList.add('hidden');
+                startActionText.textContent = 'TIẾP TỤC CHƠI';
+
+                pauseIcon.classList.add('hidden');
+                playIcon.classList.remove('hidden');
+                pauseText.textContent = 'Tiếp tục';
+            } else if (gameState === 'GAMEOVER') {
+                gameOverlay.classList.remove('hidden');
+                overlayBadge.textContent = 'KẾT THÚC';
+                overlayBadge.className = 'px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-300 text-xs font-semibold mb-3';
+                overlayTitle.textContent = 'Rắn Đã Va Chạm!';
+                overlayDesc.textContent = 'Đừng nản chí! Hãy thử lại để phá vỡ kỷ lục của chính bạn nhé.';
+                finalScoreBox.classList.remove('hidden');
+                finalScoreValue.textContent = score;
+                startActionText.textContent = 'CHƠI LẠI NGAY';
+
+                pauseBtn.disabled = true;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. XỬ LÝ ĐIỀU KHIỂN (BÀN PHÍM, NÚT D-PAD CẢM ỨNG, VUỐT MÀN HÌNH)
+         * ============================================================================
+         */
+        function queueDirection(newDirKey) {
+            if (gameState !== 'PLAYING') return;
+
+            const dirMap = {
+                UP: { x: 0, y: -1 },
+                DOWN: { x: 0, y: 1 },
+                LEFT: { x: -1, y: 0 },
+                RIGHT: { x: 1, y: 0 }
+            };
+
+            const nextDir = dirMap[newDirKey];
+            if (!nextDir) return;
+
+            // So sánh với hướng cuối cùng trong hàng đợi (hoặc hướng hiện tại nếu hàng đợi rỗng)
+            const lastPlannedDir = inputQueue.length > 0 
+                ? inputQueue[inputQueue.length - 1] 
+                : direction;
+
+            // Ngăn quay đầu 180 độ hoặc lặp lại cùng hướng
+            if (nextDir.x === -lastPlannedDir.x && nextDir.y === -lastPlannedDir.y) return;
+            if (nextDir.x === lastPlannedDir.x && nextDir.y === lastPlannedDir.y) return;
+
+            // Giới hạn tối đa 2 lệnh rẽ đệm trước để điều khiển cực nhạy mà không bị trễ
+            if (inputQueue.length < 2) {
+                inputQueue.push(nextDir);
+                sound.playMove();
+            }
+        }
+
+        // Lắng nghe bàn phím (Mũi tên, WASD, Space)
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+
+            // Ngăn cuộn trang khi nhấn phím mũi tên hoặc Space
+            if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+                e.preventDefault();
+            }
+
+            if (key === ' ') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    togglePause();
+                } else if (gameState === 'IDLE' || gameState === 'GAMEOVER') {
+                    startGame();
+                }
+                return;
+            }
+
+            if (key === 'arrowup' || key === 'w') queueDirection('UP');
+            else if (key === 'arrowdown' || key === 's') queueDirection('DOWN');
+            else if (key === 'arrowleft' || key === 'a') queueDirection('LEFT');
+            else if (key === 'arrowright' || key === 'd') queueDirection('RIGHT');
+        });
+
+        // Lắng nghe nút D-Pad trên màn hình (Hỗ trợ cả chạm touchstart và click chuột)
+        dpadButtons.forEach(btn => {
+            const dir = btn.getAttribute('data-dir');
+            
+            const triggerDir = (e) => {
+                e.preventDefault();
+                btn.classList.add('pressed');
+                setTimeout(() => btn.classList.remove('pressed'), 120);
+                queueDirection(dir);
+            };
+
+            btn.addEventListener('touchstart', triggerDir, { passive: false });
+            btn.addEventListener('mousedown', triggerDir);
+        });
+
+        // Hỗ trợ cử chỉ vuốt (Swipe) trực tiếp trên khung Canvas cho điện thoại
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            // Ngăn trình duyệt kéo trang khi đang vuốt điều khiển rắn
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (gameState !== 'PLAYING' || e.changedTouches.length === 0) return;
+
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+
+            const dx = touchEndX - touchStartX;
+            const dy = touchEndY - touchStartY;
+            const minSwipeDistance = 24; // Ngưỡng vuốt tối thiểu (px)
+
+            if (Math.abs(dx) < minSwipeDistance && Math.abs(dy) < minSwipeDistance) return;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                queueDirection(dx > 0 ? 'RIGHT' : 'LEFT');
+            } else {
+                queueDirection(dy > 0 ? 'DOWN' : 'UP');
+            }
+        }, { passive: true });
+
+        /**
+         * ============================================================================
+         * 8. CÁC SỰ KIỆN NÚT BẤM GIAO DIỆN
+         * ============================================================================
+         */
+        startActionBtn.addEventListener('click', () => {
+            if (gameState === 'PAUSED') {
+                togglePause();
+            } else {
+                startGame();
+            }
+        });
+
+        pauseBtn.addEventListener('click', togglePause);
+
+        restartBtn.addEventListener('click', () => {
+            startGame();
+        });
+
+        // Chuyển đổi mức độ khó
+        diffButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                diffButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.getAttribute('data-diff');
+
+                // Nếu đang chơi dở thì reset nhịp thời gian để áp dụng tốc độ mới ngay
+                if (gameState === 'PLAYING') {
+                    lastStepTime = performance.now();
+                }
+            });
+        });
+
+        // Nút bật/tắt âm thanh
+        soundToggleBtn.addEventListener('click', () => {
+            const isOn = sound.toggle();
+            if (isOn) {
+                soundOnIcon.classList.remove('hidden');
+                soundOffIcon.classList.add('hidden');
+                soundToggleBtn.classList.add('text-emerald-400');
+            } else {
+                soundOnIcon.classList.add('hidden');
+                soundOffIcon.classList.remove('hidden');
+                soundToggleBtn.classList.remove('text-emerald-400');
+            }
+        });
+
+        // Tự động tạm dừng nếu người dùng chuyển sang tab khác
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && gameState === 'PLAYING') {
+                togglePause();
+            }
+        });
+
+        // Khởi chạy ban đầu khi tải xong trang
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            loadHighScore();
+            resetGameData();
+            resizeCanvas();
+        });
+    </script>
+</body>
+</html>
